@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MONADOPOLIS - Projector Audience View</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body {
+      padding: 2rem;
+      justify-content: center;
+      align-items: center;
+    }
+    .projector-card {
+      background: var(--panel-bg);
+      border: 2px solid var(--monad-purple);
+      border-radius: 24px;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 1100px;
+      box-shadow: 0 0 50px rgba(131, 110, 249, 0.3);
+    }
+    .phase-hero {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+    .hero-title {
+      font-size: 2.3rem;
+      font-weight: 900;
+      margin-top: 0.5rem;
+    }
+    .vote-bar-container {
+      display: flex;
+      height: 48px;
+      border-radius: 24px;
+      overflow: hidden;
+      margin-top: 1.5rem;
+      border: 2px solid rgba(255,255,255,0.2);
+    }
+    .vote-bar-a {
+      background: var(--monad-pink);
+      display: flex;
+      align-items: center;
+      padding: 0 1rem;
+      font-weight: 900;
+      font-size: 1.2rem;
+      transition: width 0.3s ease;
+    }
+    .vote-bar-b {
+      background: var(--monad-cyan);
+      color: #000;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 1rem;
+      font-weight: 900;
+      font-size: 1.2rem;
+      transition: width 0.3s ease;
+    }
+    .victory-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 13, 25, 0.96);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      text-align: center;
+      padding: 2rem;
+    }
+    .victory-title {
+      font-size: 4.5rem;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--monad-green), var(--monad-cyan));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: pulse 1s infinite;
+    }
+  </style>
+</head>
+<body>
+  <div class="projector-card">
+    <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+      <div class="brand" style="font-size: 2rem;">
+        <span>🌆</span> MONADOPOLIS
+      </div>
+      <div>
+        <span style="color: var(--text-muted); font-size: 1.1rem; margin-right: 1rem;">Citizens Online: <strong id="p-citizens" style="color: var(--monad-green);">0</strong></span>
+        <span class="phase-badge QUESTION" id="p-phase-badge">QUESTION</span>
+      </div>
+    </header>
+
+    <!-- City Victory Goal Meter -->
+    <div class="card" style="background: rgba(0,0,0,0.3); margin-bottom: 1.5rem;">
+      <div class="meter-header">
+        <div class="meter-title">VICTORY GOAL: 100 POINTS</div>
+        <div class="meter-score" id="p-prosperity-score">0 / 100</div>
+      </div>
+      <div class="meter-track" style="height: 32px; border-radius: 16px;">
+        <div class="meter-fill" id="p-prosperity-fill" style="width: 0%;"></div>
+      </div>
+    </div>
+
+    <!-- Active Display Area -->
+    <div class="phase-hero" id="hero-section">
+      <div class="countdown-timer" id="p-timer">05.0s</div>
+      <div class="hero-title" id="p-hero-title">Loading Game State...</div>
+      <p id="p-hero-desc" style="color: var(--text-muted); font-size: 1.2rem; margin-top: 0.5rem;"></p>
+    </div>
+
+    <!-- Content Card for Quiz Options or God Event Votes -->
+    <div id="content-body"></div>
+
+    <!-- Live Leaderboard Podium (Top 3 Juara) -->
+    <div style="margin-top: 1.5rem;">
+      <h3 style="text-align: center; color: var(--gold); text-transform: uppercase; letter-spacing: 1px;">🏆 LIVE LEADERBOARD (JUARA 1, 2, 3)</h3>
+      <div class="podium-container" id="p-podium">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+
+    <!-- Unlocked City Building NFTs on Monad Testnet -->
+    <div class="card" style="background: rgba(0,245,255,0.05); border-color: var(--monad-cyan); margin-top: 1.5rem;">
+      <div style="font-size: 0.9rem; font-weight: 800; color: var(--monad-cyan); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.75rem;">
+        🏢 MONAD TESTNET CITY BUILDING NFTS UNLOCKED
+      </div>
+      <div id="p-buildings-list" style="display: flex; gap: 1rem; flex-wrap: wrap;">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+
+    <!-- Monad Settlement Footer -->
+    <div class="card" style="margin-top: 1.5rem; background: rgba(131, 110, 249, 0.1); display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">MONAD TESTNET SETTLEMENT</div>
+        <div style="font-weight: 700; color: var(--monad-cyan);" id="p-settlement-status">Ready</div>
+      </div>
+      <div class="tx-hash-badge" id="p-tx-hash-badge">
+        Tx: <span id="p-tx-hash">None</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div class="victory-overlay" id="victory-modal" style="display: none;">
+    <div style="font-size: 4rem;">🎉🏆⚡</div>
+    <div class="victory-title">VICTORY ACHIEVED!</div>
+    <p style="font-size: 1.5rem; color: var(--text-main); margin-top: 0.5rem;">
+      Target 100 Points Reached! Congratulations to the Top Champions!
+    </p>
+
+    <!-- Victory Champions Podium -->
+    <div class="podium-container" id="victory-podium" style="margin-top: 2rem;">
+      <!-- Rendered dynamically -->
+    </div>
+
+    <p style="color: var(--monad-cyan); font-size: 1.1rem; margin-top: 1rem;">
+      Finalized and verified on Monad Testnet.
+    </p>
+  </div>
+
+  <script src="/client.js"></script>
+  <script>
+    let endsAt = Date.now();
+
+    subscribeState((state) => {
+      document.getElementById('p-prosperity-score').innerText = `${state.prosperity} / 100`;
+      document.getElementById('p-prosperity-fill').style.width = `${Math.min(100, Math.max(0, state.prosperity))}%`;
+      document.getElementById('p-citizens').innerText = state.citizenCount;
+      endsAt = state.endsAt;
+
+      const badge = document.getElementById('p-phase-badge');
+      badge.innerText = state.phase;
+      badge.className = `phase-badge ${state.phase}`;
+
+      const txVal = state.latestTransactionHash;
+      if (txVal) {
+        document.getElementById('p-tx-hash').innerText = txVal.substring(0, 18) + '...';
+        document.getElementById('p-settlement-status').innerText = 'Round Finalized on Monad';
+      } else {
+        document.getElementById('p-tx-hash').innerText = 'None';
+      }
+
+      // Render Podium (Juara 1, 2, 3)
+      const winners = state.winners || [];
+      const crowns = ['🥇', '🥈', '🥉'];
+      const ranksText = ['Juara 1', 'Juara 2', 'Juara 3'];
+
+      const podiumHtml = [0, 1, 2].map((i) => {
+        const winner = winners[i];
+        if (!winner) {
+          return `
+            <div class="podium-card rank-${i+1}">
+              <div class="podium-crown">${crowns[i]}</div>
+              <div class="podium-rank">${ranksText[i]}</div>
+              <div class="podium-nickname" style="color: var(--text-muted);">Waiting...</div>
+              <div class="podium-score">0 pts</div>
+            </div>
+          `;
+        }
+        return `
+          <div class="podium-card rank-${winner.rank}">
+            <div class="podium-crown">${crowns[winner.rank-1]}</div>
+            <div class="podium-rank">${ranksText[winner.rank-1]}</div>
+            <div class="podium-nickname">${winner.nickname}</div>
+            <div class="podium-score">${winner.score} pts</div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('p-podium').innerHTML = podiumHtml;
+      document.getElementById('victory-podium').innerHTML = podiumHtml;
+
+      // Render Unlocked Building NFTs
+      const buildings = state.unlockedBuildings || [];
+      const buildingsEl = document.getElementById('p-buildings-list');
+      if (buildings.length === 0) {
+        buildingsEl.innerHTML = '<span style="color: var(--text-muted); font-size: 0.85rem;">Reach 25 Pts milestone to mint the first Monad Building NFT!</span>';
+      } else {
+        buildingsEl.innerHTML = buildings.map(b => `
+          <div style="background: rgba(0,0,0,0.4); border: 1px solid var(--border-neon); border-radius: 10px; padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.75rem;">
+            <span style="font-size: 1.8rem;">${b.icon}</span>
+            <div>
+              <div style="font-weight: 800; color: #fff; font-size: 0.9rem;">${b.buildingType}</div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">Unlocked at ${b.unlockedAtScore} Pts | Owner: <strong style="color: var(--monad-green);">${b.ownerNickname}</strong></div>
+              <div style="font-size: 0.7rem; color: var(--monad-cyan); font-family: monospace;">Token #${b.tokenId} | Tx: ${b.txHash ? b.txHash.substring(0, 12) + '...' : 'Pending'}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Handle Victory modal
+      if (state.phase === 'VICTORY' || state.victory) {
+        document.getElementById('victory-modal').style.display = 'flex';
+        return;
+      } else {
+        document.getElementById('victory-modal').style.display = 'none';
+      }
+
+      const heroTitle = document.getElementById('p-hero-title');
+      const heroDesc = document.getElementById('p-hero-desc');
+      const contentBody = document.getElementById('content-body');
+
+      if (state.phase === 'GET_READY') {
+        heroTitle.innerText = '⚠️ SIAP-SIAP! RONDE REKAP KOTA';
+        heroDesc.innerText = 'Pertanyaan berikutnya akan segera dimulai dalam beberapa detik...';
+        contentBody.innerHTML = `
+          <div class="card" style="text-align: center; background: rgba(255,215,0,0.1); border-color: var(--gold);">
+            <div style="font-size: 1.5rem; font-weight: 800; color: var(--gold);">Bersiaplah menjawab di layar HP kamu!</div>
+          </div>
+        `;
+      } else if (state.phase === 'QUESTION' && state.question) {
+        heroTitle.innerText = state.question.text;
+        heroDesc.innerText = `Pertanyaan Kecil: Jawaban Benar +10, Salah -10!`;
+        
+        const letters = ['A', 'B', 'C', 'D'];
+        contentBody.innerHTML = `
+          <div class="options-grid">
+            ${state.question.options.map((opt, i) => `
+              <div class="option-btn">
+                <span class="option-letter">${letters[i]}</span>
+                <span>${opt}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.phase === 'QUESTION_RESULT' && state.quizResult) {
+        const res = state.quizResult;
+        if (res.cancelledByGod) {
+          heroTitle.innerText = '⚠️ CANCELLED BY GOD EVENT!';
+          heroDesc.innerText = 'Divine intervention interrupted the quiz round. No penalties applied!';
+          contentBody.innerHTML = '';
+        } else {
+          heroTitle.innerText = `Correct Answer: Option ${res.correctAnswer}`;
+          heroDesc.innerText = `Collective Accuracy: ${res.percentageCorrect.toFixed(0)}% (${res.correctCount}/${res.totalAnswered} correct)`;
+          contentBody.innerHTML = '';
+        }
+      } else if (state.phase === 'GOD_EVENT' && state.godEvent) {
+        const ev = state.godEvent;
+        heroTitle.innerText = `⚡ EVENT BESAR: ${ev.title}`;
+        heroDesc.innerText = `${ev.description} (Pemenang Mayoritas Benar +10, Salah -10!)`;
+
+        const votes = state.godVotes || { A: 0, B: 0 };
+        const total = (votes.A + votes.B) || 1;
+        const pctA = Math.round((votes.A / total) * 100);
+        const pctB = 100 - pctA;
+
+        contentBody.innerHTML = `
+          <div class="vote-grid">
+            <div class="vote-btn">
+              <div class="vote-title">A: ${ev.choiceA}</div>
+              <div class="vote-consequence">${ev.consequenceA.description}</div>
+            </div>
+            <div class="vote-btn" style="border-color: var(--monad-cyan); background: rgba(0,245,255,0.1);">
+              <div class="vote-title" style="color: var(--monad-cyan);">B: ${ev.choiceB}</div>
+              <div class="vote-consequence">${ev.consequenceB.description}</div>
+            </div>
+          </div>
+          <div class="vote-bar-container">
+            <div class="vote-bar-a" style="width: ${pctA}%;">A: ${votes.A} (${pctA}%)</div>
+            <div class="vote-bar-b" style="width: ${pctB}%;">B: ${votes.B} (${pctB}%)</div>
+          </div>
+        `;
+      } else if (state.phase === 'GOD_RESULT' && state.godResult) {
+        const res = state.godResult;
+        heroTitle.innerText = `👑 MAYORITAS MEMILIH OPTION ${res.winner}!`;
+        heroDesc.innerText = `${res.title} — ${res.chosenConsequence.description}`;
+        contentBody.innerHTML = `
+          <div class="card" style="text-align: center; background: rgba(0,255,102,0.1); border-color: var(--monad-green);">
+            <div style="font-size: 1.2rem; font-weight: 800; color: var(--monad-green);">Settling round on Monad Testnet...</div>
+          </div>
+        `;
+      }
+    });
+
+    setInterval(() => {
+      const remainingSec = Math.max(0, (endsAt - Date.now()) / 1000).toFixed(1);
+      document.getElementById('p-timer').innerText = `${remainingSec}s`;
+    }, 100);
+  </script>
+</body>
+</html>

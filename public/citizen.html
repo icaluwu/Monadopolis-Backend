@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MONADOPOLIS - Citizen Portal</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="mobile-view">
+  <!-- Nickname Registration Modal -->
+  <div class="modal-overlay" id="nickname-modal" style="display: none;">
+    <div class="modal-content">
+      <div style="font-size: 3rem; margin-bottom: 0.5rem;">🌆📱</div>
+      <h2 style="color: var(--monad-cyan);">Selamat Datang di MONADOPOLIS!</h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;">
+        Kumpulkan <strong>100 Poin</strong> untuk memenangkan kompetisi!
+      </p>
+      <input type="text" id="nickname-input" class="modal-input" placeholder="Masukkan Nickname Kamu..." maxlength="16">
+      <button class="btn-primary" style="width: 100%; font-size: 1.1rem;" onclick="saveNicknameAndJoin()">🚀 Masuk Game</button>
+    </div>
+  </div>
+
+  <main class="container" style="padding: 1rem;">
+    <!-- Top Header -->
+    <header class="card" style="padding: 1rem; margin-bottom: 1rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="brand" style="font-size: 1.2rem;">
+          <span>🌆</span> MONADOPOLIS
+        </div>
+        <div class="phase-badge QUESTION" id="c-phase-badge">QUESTION</div>
+      </div>
+      <div style="margin-top: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+        <div style="font-size: 0.9rem; color: var(--monad-cyan); font-weight: 800;" id="c-nickname-display">
+          Citizen: Loading...
+        </div>
+        <button onclick="openNicknameModal()" style="background: none; border: none; color: var(--text-muted); font-size: 0.75rem; text-decoration: underline; cursor: pointer;">Ubah Nickname</button>
+      </div>
+    </header>
+
+    <!-- Personal Score & Victory Progress Meter -->
+    <div class="card" style="padding: 1rem; margin-bottom: 1rem;">
+      <div class="meter-header" style="margin-bottom: 0.4rem;">
+        <div class="meter-title" style="font-size: 0.85rem;">SKOR KAMU (TARGET: 100)</div>
+        <div class="meter-score" id="c-my-score" style="font-size: 1.5rem; color: var(--gold);">0 Pts</div>
+      </div>
+      <div class="meter-track" style="height: 16px;">
+        <div class="meter-fill" id="c-my-fill" style="width: 0%;"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">
+        <span>Peringkat Kamu: <strong id="c-my-rank" style="color: var(--monad-cyan);">-</strong></span>
+        <span>Target Menang: 100 Pts</span>
+      </div>
+    </div>
+
+    <!-- Main Interactive Card -->
+    <div class="card" id="interactive-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2 id="c-title" style="font-size: 1.2rem; color: var(--monad-cyan);">Loading Question...</h2>
+        <div class="countdown-timer" id="c-timer" style="font-size: 1.8rem;">05.0s</div>
+      </div>
+      <p id="c-desc" style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;"></p>
+
+      <!-- Feedback Banner -->
+      <div id="c-feedback" style="display: none; padding: 0.75rem; border-radius: 8px; font-weight: 700; text-align: center; margin-bottom: 1rem;"></div>
+
+      <div id="c-options-container"></div>
+    </div>
+
+    <!-- Top 3 Juara Preview -->
+    <div class="card" style="padding: 1rem;">
+      <div style="font-size: 0.9rem; font-weight: 800; color: var(--gold); margin-bottom: 0.5rem;">🏆 TOP 3 JUARA SEMENTARA</div>
+      <div id="c-top3-list" style="font-size: 0.85rem; color: var(--text-muted);"></div>
+    </div>
+  </main>
+
+  <script src="/client.js"></script>
+  <script>
+    let endsAt = Date.now();
+    let selectedAnswer = null;
+    let selectedVote = null;
+    let currentPhase = '';
+    let currentQuestionId = null;
+    let currentEventId = null;
+
+    // Check Nickname on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedNick = getNickname();
+      if (!savedNick) {
+        openNicknameModal();
+      } else {
+        document.getElementById('c-nickname-display').innerText = `👤 ${savedNick}`;
+        API.joinGame(savedNick).catch(() => {});
+      }
+    });
+
+    function openNicknameModal() {
+      document.getElementById('nickname-modal').style.display = 'flex';
+      document.getElementById('nickname-input').value = getNickname();
+      document.getElementById('nickname-input').focus();
+    }
+
+    function saveNicknameAndJoin() {
+      const input = document.getElementById('nickname-input').value.trim();
+      if (!input) return alert('Silakan masukkan nickname terlebih dahulu!');
+      setNickname(input);
+      document.getElementById('c-nickname-display').innerText = `👤 ${input}`;
+      document.getElementById('nickname-modal').style.display = 'none';
+      API.joinGame(input).catch(() => {});
+    }
+
+    subscribeState((state) => {
+      endsAt = state.endsAt;
+
+      // Find my personal score & rank from leaderboard
+      const leaderboard = state.leaderboard || [];
+      const me = leaderboard.find(c => c.citizenId === CITIZEN_ID);
+      const myScore = me ? me.score : 0;
+      const myRank = me ? me.rank : '-';
+
+      document.getElementById('c-my-score').innerText = `${myScore} Pts`;
+      document.getElementById('c-my-fill').style.width = `${Math.min(100, Math.max(0, myScore))}%`;
+      document.getElementById('c-my-rank').innerText = `Juara ${myRank}`;
+
+      const badge = document.getElementById('c-phase-badge');
+      badge.innerText = state.phase;
+      badge.className = `phase-badge ${state.phase}`;
+
+      const titleEl = document.getElementById('c-title');
+      const descEl = document.getElementById('c-desc');
+      const feedbackEl = document.getElementById('c-feedback');
+      const optionsContainer = document.getElementById('c-options-container');
+
+      // Top 3 list render
+      const winners = state.winners || [];
+      const crowns = ['🥇', '🥈', '🥉'];
+      document.getElementById('c-top3-list').innerHTML = winners.map((w, i) => 
+        `<div style="display:flex; justify-content:space-between; margin-bottom: 0.25rem;">
+          <span>${crowns[i]} <strong>${w.nickname}</strong></span>
+          <span style="color:var(--monad-green); font-weight:800;">${w.score} Pts</span>
+        </div>`
+      ).join('') || 'Belum ada data';
+
+      // Phase changes reset selections
+      if (state.phase !== currentPhase) {
+        currentPhase = state.phase;
+        feedbackEl.style.display = 'none';
+        if (state.phase === 'QUESTION') selectedAnswer = null;
+        if (state.phase === 'GOD_EVENT') selectedVote = null;
+      }
+
+      if (state.phase === 'GET_READY') {
+        titleEl.innerText = '⚠️ SIAP-SIAP!';
+        descEl.innerText = 'Pertanyaan berikutnya akan segera muncul di HP kamu...';
+        optionsContainer.innerHTML = `
+          <div style="padding: 1rem; text-align: center; color: var(--gold); font-weight: 800;">
+            ⏳ Pegang HP kamu, ronde quiz baru akan dimulai!
+          </div>
+        `;
+      } else if (state.phase === 'QUESTION' && state.question) {
+        if (currentQuestionId !== state.question.id) {
+          currentQuestionId = state.question.id;
+          selectedAnswer = null;
+          feedbackEl.style.display = 'none';
+        }
+
+        titleEl.innerText = state.question.text;
+        descEl.innerText = 'Pertanyaan Kecil: Jawaban Benar +10 Poin, Salah -10 Poin!';
+
+        const letters = ['A', 'B', 'C', 'D'];
+        optionsContainer.innerHTML = `
+          <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            ${state.question.options.map((opt, i) => `
+              <button class="option-btn ${selectedAnswer === letters[i] ? 'selected' : ''}" 
+                      onclick="submitQuiz('${state.question.id}', '${letters[i]}')"
+                      ${selectedAnswer ? 'disabled' : ''}>
+                <span class="option-letter">${letters[i]}</span>
+                <span>${opt}</span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.phase === 'QUESTION_RESULT' && state.quizResult) {
+        const res = state.quizResult;
+        if (res.cancelledByGod) {
+          titleEl.innerText = '⚠️ CANCELLED BY GOD';
+          descEl.innerText = 'God Event menginterupsi pertanyaan ini! Tidak ada penalti poin.';
+        } else {
+          titleEl.innerText = `Jawaban Benar: Opsi ${res.correctAnswer}`;
+          descEl.innerText = `Akurasi Semua Citizen: ${res.percentageCorrect.toFixed(0)}%`;
+        }
+        optionsContainer.innerHTML = '';
+      } else if (state.phase === 'GOD_EVENT' && state.godEvent) {
+        if (currentEventId !== state.godEvent.id) {
+          currentEventId = state.godEvent.id;
+          selectedVote = null;
+          feedbackEl.style.display = 'none';
+        }
+
+        const ev = state.godEvent;
+        titleEl.innerText = `⚡ ${ev.title}`;
+        descEl.innerText = `${ev.description} (Vote Mayoritas Benar +10, Salah -10!)`;
+
+        optionsContainer.innerHTML = `
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <button class="vote-btn ${selectedVote === 'A' ? 'selected' : ''}" 
+                    onclick="submitDisasterVote('${ev.id}', 'A')"
+                    ${selectedVote ? 'disabled' : ''}>
+              <div class="vote-title">Pilihan A: ${ev.choiceA}</div>
+              <div class="vote-consequence">${ev.consequenceA.description}</div>
+            </button>
+
+            <button class="vote-btn ${selectedVote === 'B' ? 'selected' : ''}" 
+                    style="border-color: var(--monad-cyan);"
+                    onclick="submitDisasterVote('${ev.id}', 'B')"
+                    ${selectedVote ? 'disabled' : ''}>
+              <div class="vote-title" style="color: var(--monad-cyan);">Pilihan B: ${ev.choiceB}</div>
+              <div class="vote-consequence">${ev.consequenceB.description}</div>
+            </button>
+          </div>
+        `;
+      } else if (state.phase === 'GOD_RESULT' && state.godResult) {
+        const res = state.godResult;
+        titleEl.innerText = `👑 Pemenang Mayoritas: Pilihan ${res.winner}`;
+        descEl.innerText = res.chosenConsequence.description;
+        optionsContainer.innerHTML = '';
+      } else if (state.phase === 'VICTORY') {
+        titleEl.innerText = '🏆 GAME SELESAI!';
+        descEl.innerText = 'Target 100 poin tercapai! Selamat kepada para pemenang!';
+        optionsContainer.innerHTML = '';
+      }
+    });
+
+    async function submitQuiz(questionId, answer) {
+      if (selectedAnswer) return;
+      selectedAnswer = answer;
+      const feedbackEl = document.getElementById('c-feedback');
+
+      try {
+        const res = await API.submitAnswer(questionId, answer);
+        if (res.success) {
+          feedbackEl.style.display = 'block';
+          feedbackEl.style.background = 'rgba(0, 255, 102, 0.2)';
+          feedbackEl.style.color = 'var(--monad-green)';
+          feedbackEl.innerText = `✅ Jawaban ${answer} Berhasil Dikirim! (Skor Kamu: ${res.score} Pts)`;
+        } else {
+          feedbackEl.style.display = 'block';
+          feedbackEl.style.background = 'rgba(255, 0, 122, 0.2)';
+          feedbackEl.style.color = 'var(--monad-pink)';
+          feedbackEl.innerText = `❌ ${res.message}`;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function submitDisasterVote(eventId, vote) {
+      if (selectedVote) return;
+      selectedVote = vote;
+      const feedbackEl = document.getElementById('c-feedback');
+
+      try {
+        const res = await API.submitGodVote(eventId, vote);
+        if (res.success) {
+          feedbackEl.style.display = 'block';
+          feedbackEl.style.background = 'rgba(0, 245, 255, 0.2)';
+          feedbackEl.style.color = 'var(--monad-cyan)';
+          feedbackEl.innerText = `✅ Disaster Vote Pilihan ${vote} Berhasil Dikirim!`;
+        } else {
+          feedbackEl.style.display = 'block';
+          feedbackEl.style.background = 'rgba(255, 0, 122, 0.2)';
+          feedbackEl.style.color = 'var(--monad-pink)';
+          feedbackEl.innerText = `❌ ${res.message}`;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    setInterval(() => {
+      const remainingSec = Math.max(0, (endsAt - Date.now()) / 1000).toFixed(1);
+      document.getElementById('c-timer').innerText = `${remainingSec}s`;
+    }, 100);
+  </script>
+</body>
+</html>

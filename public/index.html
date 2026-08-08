@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MONADOPOLIS - Demo & Launcher</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="brand">
+      <span class="brand-icon">🌆</span> MONADOPOLIS
+    </div>
+    <div class="nav-links">
+      <a href="/projector.html" target="_blank" class="nav-btn">📽️ Open Projector View</a>
+      <a href="/citizen.html" target="_blank" class="nav-btn">📱 Open Citizen Mobile View</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1 style="color: var(--monad-cyan); margin-bottom: 0.5rem;">MONADOPOLIS Control Center</h1>
+      <p style="color: var(--text-muted); margin-bottom: 1.5rem;">
+        Collaborative hackathon audience game. First to <strong>100 points</strong> triggers Victory!
+      </p>
+
+      <div class="meter-header">
+        <div class="meter-title">City Victory Progress (Goal: 100)</div>
+        <div class="meter-score" id="prosperity-text">0 / 100</div>
+      </div>
+      <div class="meter-track">
+        <div class="meter-fill" id="prosperity-fill" style="width: 0%;"></div>
+      </div>
+
+      <div style="display: flex; gap: 1rem; align-items: center; margin-top: 1.5rem;">
+        <div>
+          <span style="color: var(--text-muted); font-size: 0.9rem;">Current Phase:</span>
+          <span class="phase-badge QUESTION" id="phase-badge">QUESTION</span>
+        </div>
+        <div>
+          <span style="color: var(--text-muted); font-size: 0.9rem;">Citizens Online:</span>
+          <span style="font-weight: 800; color: var(--monad-green);" id="citizen-count">0</span>
+        </div>
+        <div>
+          <span style="color: var(--text-muted); font-size: 0.9rem;">Phase Ends In:</span>
+          <span style="font-weight: 800; color: var(--monad-cyan);" id="timer-text">0.0s</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top 3 Leaderboard Section -->
+    <section class="card">
+      <h2 style="color: var(--gold); margin-bottom: 1rem;">🏆 Current Top 3 Citizens</h2>
+      <div class="podium-container" id="admin-podium">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- Admin & Demo Control Panel -->
+    <section class="card">
+      <h2 style="color: var(--monad-purple); margin-bottom: 1rem;">⚡ Hackathon Demo Controls</h2>
+      <p style="color: var(--text-muted); margin-bottom: 1rem;">
+        Use these controls during live presentation to skip timers, trigger AI disasters, or force Victory (Set score to 90/100).
+      </p>
+
+      <div class="admin-actions">
+        <button class="btn-danger" id="btn-trigger-god">⚡ Force Immediate God Event</button>
+        
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <input type="number" id="input-prosperity" value="95" min="0" max="100">
+          <button class="btn-primary" id="btn-set-prosperity">Set City Score</button>
+        </div>
+
+        <button class="btn-secondary" id="btn-reset">🔄 Reset Game State</button>
+      </div>
+    </section>
+
+    <!-- Active State Inspector -->
+    <section class="card">
+      <h3 style="color: var(--monad-cyan); margin-bottom: 1rem;">🔍 Live State JSON Inspector</h3>
+      <div class="tx-hash-badge" id="tx-hash-display" style="margin-bottom: 1rem;">
+        Latest Settlement Hash: <span id="tx-hash-val">None</span>
+      </div>
+      <pre id="state-json" style="background: rgba(0,0,0,0.5); padding: 1rem; border-radius: 8px; font-size: 0.85rem; color: #a0aec0; overflow-x: auto; max-height: 300px;"></pre>
+    </section>
+  </main>
+
+  <script src="/client.js"></script>
+  <script>
+    let currentEndsAt = Date.now();
+
+    subscribeState((state) => {
+      document.getElementById('prosperity-text').innerText = `${state.prosperity} / 100`;
+      const fillPct = Math.min(100, Math.max(0, state.prosperity));
+      document.getElementById('prosperity-fill').style.width = `${fillPct}%`;
+
+      const badge = document.getElementById('phase-badge');
+      badge.innerText = state.phase;
+      badge.className = `phase-badge ${state.phase}`;
+
+      document.getElementById('citizen-count').innerText = state.citizenCount;
+      currentEndsAt = state.endsAt;
+
+      document.getElementById('tx-hash-val').innerText = state.latestTransactionHash || 'None (Awaiting settlement)';
+      document.getElementById('state-json').innerText = JSON.stringify(state, null, 2);
+
+      // Render Admin Podium (Top 3)
+      const winners = state.winners || [];
+      const podiumEl = document.getElementById('admin-podium');
+      const crowns = ['🥇', '🥈', '🥉'];
+      podiumEl.innerHTML = [0, 1, 2].map((i) => {
+        const winner = winners[i];
+        if (!winner) {
+          return `
+            <div class="podium-card rank-${i+1}">
+              <div class="podium-crown">${crowns[i]}</div>
+              <div class="podium-rank">Rank ${i+1}</div>
+              <div class="podium-nickname" style="color: var(--text-muted);">Waiting...</div>
+              <div class="podium-score">0 pts</div>
+            </div>
+          `;
+        }
+        return `
+          <div class="podium-card rank-${winner.rank}">
+            <div class="podium-crown">${crowns[winner.rank-1]}</div>
+            <div class="podium-rank">Rank ${winner.rank}</div>
+            <div class="podium-nickname">${winner.nickname}</div>
+            <div class="podium-score">${winner.score} pts</div>
+          </div>
+        `;
+      }).join('');
+    });
+
+    setInterval(() => {
+      const remainingSec = Math.max(0, (currentEndsAt - Date.now()) / 1000).toFixed(1);
+      document.getElementById('timer-text').innerText = `${remainingSec}s`;
+    }, 100);
+
+    document.getElementById('btn-trigger-god').onclick = () => API.triggerGod();
+    document.getElementById('btn-set-prosperity').onclick = () => {
+      const val = parseInt(document.getElementById('input-prosperity').value, 10);
+      if (!isNaN(val)) API.setProsperity(val);
+    };
+    document.getElementById('btn-reset').onclick = () => API.resetGame();
+  </script>
+</body>
+</html>
